@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ms">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#6b2d0d">
+  <title>Rekod Pembentangan | SMSTJ</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="brand-lockup">
+      <img src="assets/logo-smstj.png" alt="Logo SMSTJ" class="crest">
+      <div><p class="eyebrow">REKOD MAJLIS · SMSTJ</p><h1>REKOD PEMBENTANGAN</h1></div>
+    </div>
+    <div class="header-actions"><button id="open-settings" class="danger-button" type="button">TETAPKAN SEMULA DATA</button></div>
+  </header>
+
+  <main class="page-shell">
+    <p class="page-intro">Pilih kategori, rekod pembentangan dan simpan ringkasan. Rekod disimpan di Google Sheets; arkib OPR disimpan di Google Drive. <span id="sync-status" role="status" aria-live="polite">Menyambung…</span></p>
+
+    <section class="panel overview-panel">
+      <div class="overview-grid">
+        <div><p class="section-kicker">01 / GAMBARAN KESELURUHAN</p><h2>Jejak setiap pembentangan.</h2><p class="panel-intro">Lima kategori. Satu rekod yang jelas untuk setiap pembentangan.</p></div>
+        <div class="total-box"><span>JUMLAH SELESAI</span><strong><b id="done-total">0</b> / 50 pembentangan</strong></div>
+      </div>
+      <div class="progress-grid">
+        <div class="progress-item"><div><span>BAHASA INGGERIS</span><b id="english-progress">0 / 25 selesai</b></div><div class="progress-track"><i id="english-bar"></i></div></div>
+        <div class="progress-item"><div><span>BAHASA ANTARABANGSA</span><b id="international-progress">0 / 25 selesai</b></div><div class="progress-track"><i id="international-bar"></i></div></div>
+      </div>
+    </section>
+
+    <section class="panel week-panel">
+      <div class="week-heading">
+        <div><p class="section-kicker">02 / JADUAL MINGGUAN</p><h2>Perhimpunan minggu ini</h2></div>
+        <div class="week-actions"><label class="week-picker">MINGGU DIPILIH<input id="week-picker" type="date"></label><button id="generate-opr" class="primary-button" type="button">JANA OPR MINGGUAN →</button></div>
+      </div>
+      <p class="panel-intro">Jadual tetap Isnin hingga Jumaat. Pilih tarikh untuk melihat minggu yang lain.</p>
+      <div id="weekly-schedule" class="schedule-list"></div>
+    </section>
+
+    <section class="panel tracker-panel">
+      <div class="tracker-heading"><div><p class="section-kicker">03 / SENARAI PEMBENTANGAN</p><h2>Rekod mengikut kelas</h2></div><p>Status dan ringkasan disimpan berasingan mengikut kategori.</p></div>
+      <div class="tabs" role="tablist" aria-label="Kategori perhimpunan">
+        <button class="tab active" data-tab="official" role="tab">PERHIMPUNAN RASMI</button>
+        <button class="tab" data-tab="cohort" role="tab">PERHIMPUNAN KOHORT</button>
+        <button class="tab" data-tab="english" role="tab">BAHASA INGGERIS</button>
+        <button class="tab" data-tab="international" role="tab">BAHASA ANTARABANGSA</button>
+        <button class="tab" data-tab="friday" role="tab">PERHIMPUNAN RUMAH/ZILALUL QURAN</button>
+      </div>
+      <div class="category-heading"><h3 id="category-title">PERHIMPUNAN RASMI</h3><span id="category-count" class="category-count">RINGKASAN</span></div>
+      <div id="category-content"></div>
+    </section>
+    <footer>REKOD PEMBENTANGAN <span>·</span> RUANG KERJA KELAS</footer>
+  </main>
+
+  <div id="opr-modal" class="modal-backdrop" hidden>
+    <section class="opr-dialog" role="dialog" aria-modal="true" aria-labelledby="opr-title">
+      <div class="opr-dialog-head"><div><p class="section-kicker">OPR MINGGUAN</p><h2 id="opr-title">Ringkasan Perhimpunan</h2><p id="opr-week-label" class="panel-intro"></p></div><button id="close-opr" class="close-button" type="button" aria-label="Tutup">×</button></div>
+      <p class="opr-instruction">Semak semua hari. Jika tiada ringkasan direkodkan, isi sebab atau catatan untuk dimasukkan ke dalam OPR.</p>
+      <div id="opr-days" class="opr-days"></div>
+      <div class="opr-buttons"><button id="save-opr-drive" class="primary-button" type="button">SIMPAN KE DRIVE &amp; MUAT TURUN PDF →</button><button id="print-opr" class="outline-button" type="button">CETAK OPR</button><button id="cancel-opr" class="outline-button" type="button">KEMBALI</button></div>
+      <p id="opr-message" class="form-message" role="status" aria-live="polite"></p>
+    </section>
+  </div>
+
+  <div id="settings-modal" class="modal-backdrop" hidden>
+    <section class="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="opr-dialog-head"><div><p class="section-kicker">TETAPAN &amp; TAHUN BAHARU</p><h2 id="settings-title">Tetapkan semula data</h2><p class="panel-intro">Pilih warna kad tingkatan, atau arkibkan rekod semasa sebelum mula semula.</p></div><button id="close-settings" class="close-button" type="button" aria-label="Tutup">×</button></div>
+      <h3 class="settings-subhead">WARNA KAD SETIAP TINGKATAN</h3>
+      <div id="batch-colors" class="batch-colors"></div>
+      <div class="settings-actions"><button id="save-colors" class="save-button" type="button">SIMPAN WARNA</button><button id="default-colors" class="outline-button" type="button">PULIHKAN WARNA ASAL</button></div>
+      <hr class="settings-rule">
+      <h3 class="settings-subhead">MULA TAHUN BAHARU</h3>
+      <p class="reset-copy">Semua pembentangan, ringkasan mingguan dan catatan OPR semasa akan diarkibkan ke Google Drive dan direkodkan dalam Google Sheets sebelum ruang kerja dikosongkan. Tetapan warna akan dikekalkan.</p>
+      <label class="range-label">TAHUN BAHARU<input id="new-year" type="number" min="2020" max="2100"></label>
+      <button id="reset-year" class="danger-button reset-action" type="button">ARKIB &amp; KOSONGKAN REKOD →</button>
+      <p id="settings-message" class="form-message" role="status" aria-live="polite"></p>
+    </section>
+  </div>
+</body>
+</html>
