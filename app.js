@@ -21,6 +21,7 @@
   const currentYear = new Date().getFullYear();
   let data = freshData(currentYear);
   let connected = false;
+  let connectionError = '';
   let saveTimer;
   let colorDraft = null;
   let legacyData = null;
@@ -45,16 +46,36 @@
     return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
   };
   const localToday = () => defaultDate(new Date());
+  const upperCase = value => value.toLocaleUpperCase('ms-MY');
+  const readText = field => upperCase(field.value.trim());
+  function uppercaseInput(event) {
+    const field=event.target;
+    if (event.isComposing || !field.matches('input[type="text"], textarea')) return;
+    const original=field.value;
+    const uppercase=upperCase(original);
+    if (uppercase===original) return;
+    const start=upperCase(original.slice(0,field.selectionStart)).length;
+    const end=upperCase(original.slice(0,field.selectionEnd)).length;
+    const direction=field.selectionDirection;
+    field.value=uppercase;
+    field.setSelectionRange(start,end,direction);
+  }
   async function api(path, options = {}) {
     const response = await fetch(`/.netlify/functions/${path}`,{cache:'no-store',...options,headers:{'Content-Type':'application/json',...(options.headers||{})}});
     const text = await response.text();
     let result;
-    try { result=JSON.parse(text); } catch (_) { throw new Error(`Netlify Function ${path} memberikan jawapan bukan JSON (HTTP ${response.status}). Semak fungsi dan deploy terbaru.`); }
+    try { result=JSON.parse(text); } catch (_) {
+      if(response.status===404)throw new Error(`Fungsi ${path} tidak ditemui pada deploy ini (HTTP 404).`);
+      throw new Error(`Fungsi ${path} memberikan jawapan bukan JSON (HTTP ${response.status}).`);
+    }
     if (!response.ok || result.ok === false) throw new Error(result.error || `Permintaan gagal (HTTP ${response.status}).`);
     return result;
   }
   async function saveData() {
-    if (!connected) { $('sync-status').textContent='Belum disambungkan ke Google Sheets. Perubahan ini belum disimpan.'; return false; }
+    if (!connected) {
+      $('sync-status').textContent=connectionError?`Google Sheets belum tersambung: ${connectionError}`:'Sambungan ke Google Sheets belum selesai. Cuba sebentar lagi.';
+      return false;
+    }
     $('sync-status').textContent='Menyimpan ke Google Sheets…';
     try { await api('presentation-save',{method:'POST',body:JSON.stringify({state:data})});$('sync-status').textContent='Disimpan ke Google Sheets.';return true; }
     catch(error){$('sync-status').textContent=error.message;return false;}
@@ -140,7 +161,7 @@
       if (!selectedDate) { $('meeting-saved').textContent='Pilih tarikh perhimpunan.';return; }
       const types=friday?[...document.querySelectorAll('input[name="friday-type"]:checked')].map(input=>input.value):[];
       const type=friday?(types.length?types.join(' / '):'PERHIMPUNAN RUMAH'):'';
-      data.meetings[category.id][selectedDate]={type,types,place:$('meeting-place').value.trim().toLocaleUpperCase('ms-MY'),summary:$('meeting-summary').value.trim()};
+      data.meetings[category.id][selectedDate]={type,types,place:readText($('meeting-place')),summary:readText($('meeting-summary'))};
       const saved=await saveData();$('meeting-saved').textContent=saved?'DISIMPAN':'BELUM DISIMPAN';renderAll();
     });
   }
@@ -163,9 +184,9 @@
       const item=list[index];
       const date=row.querySelector('.presentation-date').value;
       const done=row.querySelector('.presentation-done').checked;
-      const summary=row.querySelector('.presentation-summary').value.trim();
+      const summary=readText(row.querySelector('.presentation-summary'));
       if(done && !date){row.querySelector('.save-hint').textContent='Pilih tarikh pembentangan.';return;}
-      data.presentations[categoryId][item.id]={done,date,place:row.querySelector('.presentation-place').value.trim().toLocaleUpperCase('ms-MY'),summary};
+      data.presentations[categoryId][item.id]={done,date,place:readText(row.querySelector('.presentation-place')),summary};
       const saved=await saveData();row.querySelector('.save-hint').textContent=saved?'DISIMPAN':'BELUM DISIMPAN';updateOverview();renderSchedule();
       const mark=row.querySelector('.presentation-meta small');if(mark)mark.textContent=done?'RINGKASAN TELAH DIREKOD':'CATAT JIKA TELAH BERTUGAS';
       $('category-count').textContent=`${list.filter(p=>data.presentations[categoryId][p.id]?.done).length} / 25 SELESAI`;
@@ -228,7 +249,7 @@
   async function printOpr() {
     const dates=weekDates();
     const notes={};
-    document.querySelectorAll('.opr-note').forEach(area=>{notes[area.dataset.noteCategory]=area.value.trim();});
+    document.querySelectorAll('.opr-note').forEach(area=>{notes[area.dataset.noteCategory]=readText(area);});
     data.oprNotes[weekKey()]=notes;await saveData();
     const dayRows=categories.map((category,index)=>{
       const date=dates[index];const entries=entriesForWeek(category.id,date);
@@ -247,7 +268,7 @@
   function collectOprData() {
     const dates=weekDates();
     const notes={};
-    document.querySelectorAll('.opr-note').forEach(area=>{notes[area.dataset.noteCategory]=area.value.trim();});
+    document.querySelectorAll('.opr-note').forEach(area=>{notes[area.dataset.noteCategory]=readText(area);});
     data.oprNotes[weekKey()]=notes;
     return categories.map((category,index)=>{
       const date=dates[index];
@@ -265,7 +286,7 @@
     button.disabled=true;button.textContent='MENYIMPAN OPR…';$('opr-message').textContent='';
     try {
       const days=collectOprData();
-      if(!await saveData())throw new Error('Simpan perubahan dahulu. Sambungan Google Sheets diperlukan.');
+      if(!await saveData())throw new Error(`OPR belum disimpan ke Google Drive. ${$('sync-status').textContent}`);
       const result=await api('presentation-opr',{method:'POST',body:JSON.stringify({year:data.year,weekStart:weekDates()[0],weekEnd:weekDates()[4],days})});
       const binary=atob(result.pdfBase64);const bytes=new Uint8Array(binary.length);
       for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
@@ -289,11 +310,14 @@
       applyColors();renderAll();
     } catch(error) {
       connected=false;
+      connectionError=error.message;
       $('sync-status').textContent=`Belum tersambung: ${error.message}`;
       applyColors();renderAll();
     }
   }
   $('week-picker').value=localToday();
+  document.addEventListener('input',uppercaseInput,true);
+  document.addEventListener('compositionend',uppercaseInput,true);
   $('week-picker').addEventListener('change',()=>{renderSchedule();if(!$('opr-modal').hidden)openOpr();});
   document.querySelector('.tabs').addEventListener('click',event=>{const tab=event.target.closest('[data-tab]');if(!tab)return;activeTab=tab.dataset.tab;document.querySelectorAll('.tab').forEach(button=>button.classList.toggle('active',button===tab));renderCategory();});
   $('generate-opr').addEventListener('click',openOpr);
@@ -301,7 +325,16 @@
   $('cancel-opr').addEventListener('click',()=>{$('opr-modal').hidden=true;document.body.classList.remove('modal-open');});
   $('print-opr').addEventListener('click',printOpr);
   $('save-opr-drive').addEventListener('click',saveOprToDrive);
-  $('opr-days').addEventListener('input',event=>{const node=event.target;if(!node.matches('.opr-note'))return;data.oprNotes[weekKey()]||={};data.oprNotes[weekKey()][node.dataset.noteCategory]=node.value;clearTimeout(saveTimer);saveTimer=setTimeout(()=>saveData(),600);});
+  function saveOprNote(event) {
+    const node=event.target;
+    if(event.isComposing||!node.matches('.opr-note'))return;
+    data.oprNotes[weekKey()]||={};
+    data.oprNotes[weekKey()][node.dataset.noteCategory]=node.value;
+    clearTimeout(saveTimer);
+    saveTimer=setTimeout(()=>saveData(),600);
+  }
+  $('opr-days').addEventListener('input',saveOprNote);
+  $('opr-days').addEventListener('compositionend',saveOprNote);
   $('open-settings').addEventListener('click',()=>{renderColorSettings();$('settings-message').textContent='';$('settings-modal').hidden=false;document.body.classList.add('modal-open');});
   const closeSettings=()=>{$('settings-modal').hidden=true;document.body.classList.remove('modal-open');applyColors();renderSchedule();};
   $('close-settings').addEventListener('click',closeSettings);

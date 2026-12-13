@@ -10,4 +10,4 @@ async function callAppsScript(action,payload={}){
   if(!response.ok||result.ok!==true)throw new Error(result.error||`Apps Script gagal (HTTP ${response.status}).`);
   return result;
 }
-module.exports={json,validDate,readBody,callAppsScript};
+module.exports = {json,validDate,readBody,callAppsScript};

@@ -5,7 +5,7 @@ Presentation and assembly tracker with Google Sheets storage and Google Drive OP
 ## Google Apps Script setup
 
 1. Create or choose a Google spreadsheet for this site. It can be blank. Copy its ID from the URL (between `/d/` and `/edit`).
-2. Create a standalone Apps Script project at `script.google.com`. Replace the starter code with `google-apps-script/Code.gs` from this folder and save.
+2. Create a standalone Apps Script project at `script.google.com`. Replace the starter code with `Code.gs` from the repository root and save.
 3. In **Project Settings → Script Properties**, add:
 
    | Property | Value |
@@ -20,7 +20,7 @@ Presentation and assembly tracker with Google Sheets storage and Google Drive OP
 
 ## GitHub and Netlify setup
 
-1. Put the contents of this ZIP at the root of the GitHub repository. Keep `logo-smstj.png`, `index.html`, and `netlify.toml` directly at the root; keep `google-apps-script/` and `netlify/` as folders there. Commit and push the files (not a nested project folder or ZIP file).
+1. Put the project files at the root of the GitHub repository. Keep `logo-smstj.png`, `index.html`, `Code.gs`, and `netlify.toml` directly at the root, and keep the function handlers in `netlify/functions/`. Commit and push the files (not a nested project folder or ZIP file).
 2. In Netlify, choose **Add new project → Import an existing project → GitHub**, then select the repository.
 3. In **Project configuration → Environment variables**, set:
 
@@ -31,6 +31,8 @@ Presentation and assembly tracker with Google Sheets storage and Google Drive OP
 
 4. Deploy. `netlify.toml` copies the root-level `logo-smstj.png` to `public/assets/logo-smstj.png`, copies the browser files into `public/`, and deploys Functions from `netlify/functions/`. It requires no package installation or build framework.
 5. Open the live Netlify URL. It should say it is connected to Google Sheets. The first save writes the shared tracker state to `Rekod Majlis`.
+
+Saving an OPR to Drive first saves the current tracker records to Google Sheets. If the OPR dialog reports that `presentation-state` is missing (HTTP 404), check that the deploy includes the handlers from `netlify/functions/`. If it reports an Apps Script error instead, check the `/exec` deployment and the shared configuration.
 
 ## What the integration stores
 

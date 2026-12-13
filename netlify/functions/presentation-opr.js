@@ -1,4 +1,4 @@
-const {json,readBody,callAppsScript,validDate}=require('./presentation-common');
+const {json,readBody,callAppsScript,validDate}=require('../presentation-common');
 exports.handler=async event=>{
   if(event.httpMethod!=='POST')return json(405,{ok:false,error:'Kaedah tidak dibenarkan.'});
   try{
